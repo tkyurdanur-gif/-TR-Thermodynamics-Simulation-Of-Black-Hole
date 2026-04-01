@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kerr-Newman & Solucan Deliği Simülatörü</title>
+    <style>
+        :root {
+            --bg-color: #050508;
+            --panel-bg: rgba(10, 15, 25, 0.9);
+            --text-main: #e0e0e0;
+            --accent: #00ffff;
+            --alert: #ff3366;
+            --warning: #ffaa00;
+            --purple: #c6f;
+        }
+
+        body { 
+            margin: 0; overflow: hidden; 
+            background-color: var(--bg-color); 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            color: var(--text-main);
+            user-select: none;
+        }
+
+        canvas { display: block; }
+
+        /* STARTUP MENU */
+        #startup-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle at center, #101525 0%, #050508 100%);
+            z-index: 2000; display: flex; flex-direction: column; justify-content: center; align-items: center;
+            transition: opacity 0.5s ease;
+        }
+        .menu-card {
+            background: rgba(20, 25, 40, 0.8); padding: 40px; border-radius: 15px;
+            border: 1px solid rgba(0, 255, 255, 0.3); box-shadow: 0 0 50px rgba(0, 0, 0, 0.8);
+            text-align: center; max-width: 500px; width: 90%;
+        }
+        .menu-title { font-size: 1.8rem; color: var(--accent); margin-bottom: 30px; letter-spacing: 3px; text-transform: uppercase; }
+        .menu-btn {
+            width: 100%; padding: 15px; margin: 10px 0; font-size: 1rem; font-weight: bold;
+            background: rgba(255, 255, 255, 0.05); color: #fff; border: 1px solid #444;
+            border-radius: 8px; cursor: pointer; transition: all 0.3s;
+        }
+        .menu-btn:hover { background: var(--accent); color: #000; box-shadow: 0 0 20px var(--accent); border-color: var(--accent); }
+        .menu-btn.alt:hover { background: var(--purple); color: #fff; box-shadow: 0 0 20px var(--purple); border-color: var(--purple); }
+
+        /* DASHBOARD */
+        #dashboard {
+            position: absolute; top: 0; left: 0;
+            width: 380px; height: 100vh;
+            background: var(--panel-bg);
+            backdrop-filter: blur(10px);
+            border-right: 1px solid rgba(0, 255, 255, 0.2);
+            padding: 20px; box-sizing: border-box;
+            overflow-y: auto;
+            box-shadow: 5px 0 20px rgba(0,0,0,0.5);
+            z-index: 10;
+            display: none;
+        }
+
+        #dashboard::-webkit-scrollbar { width: 6px; }
+        #dashboard::-webkit-scrollbar-track { background: transparent; }
+        #dashboard::-webkit-scrollbar-thumb { background: rgba(0,255,255,0.3); border-radius: 3px; }
+
+        .close-btn {
+            position: absolute; top: 15px; right: 15px; width: 25px; height: 25px;
+            display: flex; justify-content: center; align-items: center;
+            cursor: pointer; color: #888; font-size: 20px; font-weight: bold;
+            transition: color 0.3s;
+        }
+        .close-btn:hover { color: var(--alert); }
+
+        h1 { font-size: 1.1rem; color: var(--accent); text-transform: uppercase; letter-spacing: 2px; text-align: center; margin-top: 0; text-shadow: 0 0 10px rgba(0,255,255,0.3); padding-right: 20px;}
+        h2 { font-size: 0.9rem; color: #88aaff; border-bottom: 1px solid #334; padding-bottom: 5px; margin-top: 20px;}
+
+        .control-group { margin-bottom: 15px; }
+        .control-header { display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 5px; }
+        .val-display { font-family: monospace; color: var(--accent); font-weight: bold; }
+
+        input[type=range] { width: 100%; appearance: none; background: transparent; cursor: pointer; }
+        input[type=range]::-webkit-slider-runnable-track { height: 4px; background: #333; border-radius: 2px; }
+        input[type=range]::-webkit-slider-thumb { appearance: none; height: 14px; width: 14px; border-radius: 50%; background: var(--accent); margin-top: -5px; box-shadow: 0 0 8px var(--accent); }
+        input[type=range]:disabled::-webkit-slider-thumb { background: #555; box-shadow: none; cursor: not-allowed; }
+        input[type=range]:disabled::-webkit-slider-runnable-track { background: #222; }
+
+        .stats-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 15px; }
+        .stat-box { background: rgba(0,0,0,0.5); padding: 8px; border-radius: 6px; border: 1px solid #223; text-align: center; }
+        .stat-label { font-size: 0.65rem; color: #888; text-transform: uppercase; }
+        .stat-value { font-size: 1rem; font-family: monospace; font-weight: bold; margin-top: 5px; }
+        
+        .btn-action { width: 100%; padding: 10px; margin-top: 10px; font-weight: bold; cursor: pointer; border-radius: 5px; transition: all 0.2s; border: 1px solid transparent; }
+        #btn-matter { background: rgba(0, 255, 255, 0.1); border-color: var(--accent); color: var(--accent); }
+        #btn-matter:hover { background: var(--accent); color: #000; }
+        
+        #btn-throw { background: rgba(255, 170, 0, 0.1); border-color: var(--warning); color: var(--warning); margin-bottom: 15px;}
+        #btn-throw:hover { background: var(--warning); color: #000; box-shadow: 0 0 15px var(--warning); }
+
+        #btn-hawking { background: rgba(255, 51, 102, 0.1); border-color: var(--alert); color: var(--alert); }
+        #btn-hawking.active { background: var(--alert); color: #000; box-shadow: 0 0 15px var(--alert); }
+
+        .law-box { background: rgba(0,0,0,0.4); border-left: 3px solid #555; padding: 10px; margin-top: 10px; font-size: 0.75rem; line-height: 1.4; color: #aaa; transition: 0.3s; }
+        .law-box.active-law { border-left-color: var(--accent); color: #fff; background: rgba(0, 255, 255, 0.05); }
+        .law-title { font-weight: bold; color: var(--accent); margin-bottom: 3px; }
+
+        #log-container { position: absolute; bottom: 20px; right: 20px; width: 300px; display: flex; flex-direction: column; gap: 5px; pointer-events: none; z-index: 100; }
+        .log-msg { background: rgba(0,0,0,0.8); border: 1px solid #444; padding: 10px; border-radius: 5px; font-size: 0.8rem; font-family: monospace; animation: fadeOut 5s forwards; }
+        @keyframes fadeOut { 0% { opacity: 1; transform: translateX(20px); } 10% { transform: translateX(0); } 80% { opacity: 1; } 100% { opacity: 0; } }
+
+        #loading { position: fixed; top:0; left:0; width: 100%; height: 100%; background: #000; color: #fff; display: flex; justify-content: center; align-items: center; z-index: 9999; font-family: monospace; font-size: 1.5rem; transition: opacity 0.5s; pointer-events: none;}
+        
+        .camera-presets { display: flex; gap: 5px; margin-top: 10px; }
+        .cam-btn { flex: 1; padding: 6px; background: rgba(255,255,255,0.1); border: 1px solid #555; color: #fff; cursor: pointer; border-radius: 4px; font-size: 0.75rem; transition: 0.2s;}
+        .cam-btn:hover { background: rgba(255,255,255,0.3); border-color: var(--accent); }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+
+    <div id="loading">Kozmik Metrik Yükleniyor...</div>
+
+    <!-- STARTUP MENU -->
+    <div id="startup-overlay">
+        <div class="menu-card">
+            <h1 class="menu-title">Kozmik Simülatör</h1>
+            <button class="menu-btn" onclick="startSim('thermo')">Kara Delik Termodinamiği</button>
+            <button class="menu-btn alt" onclick="startSim('wormhole')">Solucan Deliği (Curved Spacetime)</button>
+        </div>
+    </div>
+
+    <div id="dashboard">
+        <!-- Close Button Directly Quits Without Modal -->
+        <div class="close-btn" onclick="quitToMenu()">×</div>
+        
+        <h1 id="main-title">Termodinamik Simülatör</h1>
+        
+        <!-- BLACK HOLE ONLY CONTROLS -->
+        <div id="bh-controls" class="bh-only">
+            <div class="control-group" style="margin-top: 15px; background: rgba(0,0,0,0.4); padding: 10px; border-radius: 5px; border: 1px solid #444;">
+                <div class="control-header" style="color: #0f0;"><label>Uzay-Zaman Metriği</label></div>
+                <select id="metric-select" style="width: 100%; padding: 6px; background: #111; color: #fff; border: 1px solid #555; border-radius: 3px; margin-bottom: 5px; cursor: pointer;">
+                    <option value="kerr">Kerr-Newman (Dönen, Yüklü)</option>
+                    <option value="schwarzschild">Schwarzschild (Durağan, Yüksüz)</option>
+                </select>
+            </div>
+
+            <h2>Fiziksel Parametreler</h2>
+            <div class="control-group">
+                <div class="control-header"><label>Kütle (M)</label><span id="val-m" class="val-display">1.000</span></div>
+                <input type="range" id="slider-m" min="0.5" max="5.0" step="0.01" value="1.0">
+            </div>
+            <div class="control-group">
+                <div class="control-header"><label>Spin / Açısal Momentum (a)</label><span id="val-a" class="val-display">0.000</span></div>
+                <input type="range" id="slider-a" min="0.0" max="1.0" step="0.01" value="0.0">
+            </div>
+            <div class="control-group">
+                <div class="control-header"><label>Elektrik Yükü (Q)</label><span id="val-q" class="val-display">0.000</span></div>
+                <input type="range" id="slider-q" min="0.0" max="1.0" step="0.01" value="0.0">
+            </div>
+
+            <button id="btn-matter" class="btn-action">+ Madde Düşür (Dalga Yaratır)</button>
+            <button id="btn-hawking" class="btn-action">Hawking Radyasyonu (Aç/Kapat)</button>
+            
+            <div class="control-group" style="margin-top: 15px; background: rgba(0,0,0,0.4); padding: 10px; border-radius: 5px; border: 1px solid #444;">
+                <div class="control-header" style="color: #c6f;"><label>Kozmik Senaryolar</label></div>
+                <select id="scenario-select" style="width: 100%; padding: 6px; background: #111; color: #fff; border: 1px solid #555; border-radius: 3px; margin-bottom: 8px; cursor: pointer;">
+                    <option value="binary">İkili Yıldız Sistemi</option>
+                    <option value="swarm">Asteroit Sürüsü</option>
+                    <option value="massive">Devasa Çarpışma</option>
+                    <option value="bh_bh">Kara Delik + Kara Delik (Birleşme)</option>
+                    <option value="bh_wh">Kara Delik + Beyaz Delik (Zıtlık)</option>
+                </select>
+                <button id="btn-scenario" class="btn-action" style="margin-top: 0; background: rgba(204, 102, 255, 0.1); border-color: #c6f; color: #c6f;">Sıfırla ve Başlat</button>
+            </div>
+        </div>
+
+        <!-- UNIVERSAL CONTROLS -->
+        <button id="btn-throw" class="btn-action">Gökcismi Fırlat (Yörüngeye Bırak)</button>
+
+        <div class="camera-presets">
+            <button id="cam-edge" class="cam-btn">🎥 Yatay Bakış</button>
+            <button id="cam-top" class="cam-btn">🎥 Dikey Bakış</button>
+        </div>
+
+        <div class="control-group" style="margin-top: 15px; background: rgba(0,0,0,0.4); padding: 10px; border-radius: 5px; border: 1px solid #444;">
+            <div class="control-header" style="color: #ffaa00;"><label>Zaman Kontrolü</label></div>
+            <div style="display: flex; gap: 5px; margin-top: 5px;">
+                <button id="btn-time-stop" class="cam-btn" style="flex: 1; padding: 6px;">⏸️ Dur</button>
+                <button id="btn-time-slow" class="cam-btn" style="flex: 1; padding: 6px;">🔽 Yavaş</button>
+                <button id="btn-time-norm" class="cam-btn" style="flex: 1; padding: 6px; background: rgba(0,255,255,0.2); border-color: var(--accent);">▶️ Normal</button>
+                <button id="btn-time-fast" class="cam-btn" style="flex: 1; padding: 6px;">⏩ Hızlı</button>
+            </div>
+        </div>
+
+        <div class="bh-only">
+            <h2>Görsel Ayarlar</h2>
+            <div class="control-group"><div class="control-header"><label>Zaman Genişlemesi (Isı Haritası)</label><input type="checkbox" id="toggle-heatmap" style="width:auto; cursor:pointer;"></div></div>
+            <div class="control-group"><div class="control-header"><label>Kütleçekim Dalgaları</label><input type="checkbox" id="toggle-waves" checked style="width:auto; cursor:pointer;"></div></div>
+            <div class="control-group"><div class="control-header"><label>Zaman Genişlemesi (Objeler)</label><input type="checkbox" id="toggle-dilation" checked style="width:auto; cursor:pointer;"></div></div>
+            <div class="control-group"><div class="control-header"><label>Rölativistik Jetler</label><input type="checkbox" id="toggle-jets" checked style="width:auto; cursor:pointer;"></div></div>
+            <div class="control-group"><div class="control-header"><label>Doppler Beaming</label><input type="checkbox" id="toggle-doppler" checked style="width:auto; cursor:pointer;"></div></div>
+            <div class="control-group"><div class="control-header"><label>Uzay-Zaman Ağı</label><input type="checkbox" id="toggle-spacetime" checked style="width:auto; cursor:pointer;"></div></div>
+            <div class="control-group"><div class="control-header"><label>Einstein Halkası (Lensing)</label><input type="checkbox" id="toggle-lensing" checked style="width:auto; cursor:pointer;"></div></div>
+            <div class="control-group"><div class="control-header"><label>Disk İç Rengi</label></div><input type="color" id="color-disk-hot" value="#00ffff" style="width: 100%; height: 25px; cursor: pointer; border: none; background: transparent;"></div>
+            <div class="control-group"><div class="control-header"><label>Disk Dış Rengi</label></div><input type="color" id="color-disk-cold" value="#ff3366" style="width: 100%; height: 25px; cursor: pointer; border: none; background: transparent;"></div>
+            <div class="control-group"><div class="control-header"><label>Ergoküre Rengi</label></div><input type="color" id="color-ergo" value="#ffaa00" style="width: 100%; height: 25px; cursor: pointer; border: none; background: transparent;"></div>
+            
+            <h2>Termodinamik Durum</h2>
+            <div class="stats-grid">
+                <div class="stat-box" id="box-area"><div class="stat-label">Alan (A)</div><div class="stat-value" id="stat-area">0.00</div></div>
+                <div class="stat-box" id="box-temp"><div class="stat-label">Sıcaklık (T_H)</div><div class="stat-value" id="stat-temp">0.00</div></div>
+                <div class="stat-box" id="box-entropy"><div class="stat-label">Entropi (S)</div><div class="stat-value" id="stat-entropy">0.00</div></div>
+                <div class="stat-box" id="box-rplus"><div class="stat-label">Ufuk (r+)</div><div class="stat-value" id="stat-rplus">0.00</div></div>
+                <div class="stat-box" id="box-dilation"><div class="stat-label">Zaman Geniş.</div><div class="stat-value" id="stat-dilation" style="color:var(--warning)">1.00x</div></div>
+                <div class="stat-box" id="box-waves"><div class="stat-label">Uzay Dalgaları</div><div class="stat-value" id="stat-waves" style="color:var(--accent)">Sakin</div></div>
+            </div>
+
+            <h2>Termodinamik Kanunlar</h2>
+            <div class="law-box" id="law-0"><div class="law-title">0. Kanun</div>Yüzey yerçekimi sabittir.</div>
+            <div class="law-box" id="law-1"><div class="law-title">1. Kanun</div>dM = (κ/8π)dA + ΩdJ + ΦdQ</div>
+            <div class="law-box" id="law-2"><div class="law-title">2. Kanun</div>δA ≥ 0. Madde düştükçe alan artar.</div>
+            <div class="law-box" id="law-3"><div class="law-title">3. Kanun</div>Sıcaklık mutlak sıfıra ulaşamaz.</div>
+        </div>
+        
+        <!-- WORMHOLE ONLY TEXT -->
+        <div id="wh-controls" class="wh-only" style="display:none; margin-top: 20px;">
+            <p style="color:#aaa; font-size: 0.9rem; line-height: 1.5;">
+                Bu mod, uzay-zamanın kendisini bükerek uzak iki evreni birbirine bağlayan teorik <b>Einstein-Rosen Köprüsünü (Flamm Paraboloidi)</b> üç boyutlu bir tünel olarak görselleştirir.
+                <br><br>
+                Gökcismi fırlatarak tünelin yamaçlarından boğaza doğru ivmelenişini ve alt evrenden dışarı fırlayışını izleyebilirsiniz.
+            </p>
+        </div>
+
+    </div>
+
+    <div id="log-container"></div>
+
+    <script>
+        // ==========================================
+        // 1. FİZİK MOTORU
+        // ==========================================
+        let physics = {
+            M: 1.0, a: 0.0, Q: 0.0,
+            r_plus: 0, r_minus: 0, area: 0, kappa: 0, temp: 0, entropy: 0,
+            metricType: 'kerr', 
+            hawkingActive: false, lensingActive: true, spacetimeActive: true,
+            jetsActive: true, dopplerActive: true, gravWavesActive: true, timeDilationActive: true,
+            heatmapActive: false,
+            isWormholeMode: false,
+            wavePulses: [], simTime: 0, timeMultiplier: 1.0
+        };
+
+        function calculateThermodynamics() {
+            if(physics.isWormholeMode) return;
+            if (physics.metricType === 'schwarzschild') { physics.a = 0.0; physics.Q = 0.0; }
+
+            let extremum = physics.a * physics.a + physics.Q * physics.Q;
+            if (extremum >= physics.M * physics.M) {
+                physics.M = Math.sqrt(extremum) + 0.001; 
+                document.getElementById('slider-m').value = physics.M;
+                highlightLaw(3);
+                logMessage("Uyarı: 3. Kanun! Ekstremal Sınıra ulaşıldı.");
+            }
+
+            let rootTerm = Math.sqrt(physics.M * physics.M - physics.a * physics.a - physics.Q * physics.Q);
+            physics.r_plus = physics.M + rootTerm; physics.r_minus = physics.M - rootTerm;
+            let prevArea = physics.area;
+            physics.area = 4 * Math.PI * (physics.r_plus * physics.r_plus + physics.a * physics.a);
+
+            if (!physics.hawkingActive && prevArea > 0 && physics.area < prevArea) highlightLaw(2);
+            else if (physics.area > prevArea && prevArea > 0) highlightLaw(2);
+
+            physics.kappa = (physics.r_plus - physics.r_minus) / (2 * (physics.r_plus * physics.r_plus + physics.a * physics.a));
+            physics.temp = physics.kappa / (2 * Math.PI); 
+            physics.entropy = physics.area / 4;
+
+            updateUI(); update3DMeshes();
+        }
+
+        function triggerGravitationalWave(energy) {
+            if(!physics.gravWavesActive || physics.isWormholeMode) return;
+            physics.wavePulses.push({ time: 0, amplitude: energy * 8.0 });
+            const sw = document.getElementById('stat-waves');
+            if(sw) { sw.innerText = "Dalgalanıyor!"; sw.style.color = "#ff3366"; }
+            setTimeout(() => {
+                if(physics.wavePulses.length === 0 && sw) { sw.innerText = "Sakin"; sw.style.color = "var(--accent)"; }
+            }, 2000);
+        }
+
+        // ==========================================
+        // 2. 3D SAHNE KURULUMU
+        // ==========================================
+        let scene, camera, renderer, controls;
+        let eventHorizonMesh, ergosphereMesh, accretionDisk, wormholeMesh;
+        let renderTarget, postScene, orthoCamera, lensShaderMat;
+        let celestialObjects = []; 
+        let spacetimeGrid, jetSystem, diskUniforms;
+
+        function init3D() {
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 8, 15);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            document.body.appendChild(renderer.domElement);
+
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true; controls.dampingFactor = 0.05;
+
+            scene.add(new THREE.AmbientLight(0xffffff, 0.2));
+            scene.add(new THREE.PointLight(0x00ffff, 2, 50));
+
+            // BLACK HOLE MESHES
+            eventHorizonMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 64), new THREE.MeshBasicMaterial({ color: 0x000000 }));
+            scene.add(eventHorizonMesh);
+
+            ergosphereMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 64), new THREE.MeshPhongMaterial({ color: 0xffaa00, transparent: true, opacity: 0.15, wireframe: true, side: THREE.DoubleSide }));
+            scene.add(ergosphereMesh);
+
+            const particleGeom = new THREE.BufferGeometry();
+            const posArray = new Float32Array(10000 * 3), colArray = new Float32Array(10000 * 3);
+            for(let i=0; i < 30000; i+=3) {
+                let r = 2.5 + Math.random() * 8, theta = Math.random() * Math.PI * 2;
+                posArray[i] = r * Math.cos(theta); posArray[i+1] = (Math.random() - 0.5) * 0.2; posArray[i+2] = r * Math.sin(theta);
+                colArray[i] = 1.0; colArray[i+1] = 1.0; colArray[i+2] = 1.0; 
+            }
+            particleGeom.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+            particleGeom.setAttribute('customColor', new THREE.BufferAttribute(colArray, 3));
+            
+            diskUniforms = { spin: { value: physics.a }, dopplerActive: { value: physics.dopplerActive }, camPos: { value: camera.position } };
+
+            const particleMat = new THREE.ShaderMaterial({
+                uniforms: diskUniforms,
+                vertexShader: `
+                    attribute vec3 customColor; varying vec3 vColor; varying float vDoppler; uniform vec3 camPos; uniform float spin; uniform bool dopplerActive;
+                    void main() {
+                        vColor = customColor; vec4 wPos = modelMatrix * vec4(position, 1.0);
+                        vDoppler = dopplerActive ? dot(normalize(vec3(-position.z, 0.0, position.x)), normalize(camPos - wPos.xyz)) * spin * 1.5 : 0.0;
+                        vec4 mvPos = viewMatrix * wPos; gl_PointSize = (12.0 / -mvPos.z); gl_Position = projectionMatrix * mvPos;
+                    }
+                `,
+                fragmentShader: `
+                    varying vec3 vColor; varying float vDoppler;
+                    void main() {
+                        if(length(gl_PointCoord - vec2(0.5)) > 0.5) discard;
+                        vec3 fc = vColor * max(0.15, 1.0 + vDoppler * 3.0);
+                        fc += vDoppler > 0.0 ? vec3(0.0, 0.4, 0.9) * vDoppler : vec3(0.9, 0.1, 0.0) * (-vDoppler);
+                        gl_FragColor = vec4(fc, 0.9);
+                    }
+                `,
+                transparent: true, blending: THREE.AdditiveBlending, depthWrite: false
+            });
+            
+            accretionDisk = new THREE.Points(particleGeom, particleMat); scene.add(accretionDisk);
+
+            const jetPos = new Float32Array(6000), jetVel = new Float32Array(2000);
+            for(let i=0; i<2000; i++) {
+                jetPos[i*3] = (Math.random()-0.5)*0.5; jetPos[i*3+1] = (Math.random()-0.5)*30; jetPos[i*3+2] = (Math.random()-0.5)*0.5;
+                jetVel[i] = 0.2 + Math.random()*0.8; 
+            }
+            const jetGeom = new THREE.BufferGeometry();
+            jetGeom.setAttribute('position', new THREE.BufferAttribute(jetPos, 3));
+            jetGeom.setAttribute('velocity', new THREE.BufferAttribute(jetVel, 1));
+            jetSystem = new THREE.Points(jetGeom, new THREE.PointsMaterial({ color: 0x00ffff, size: 0.08, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }));
+            scene.add(jetSystem);
+
+            const stars = new Float32Array(9000);
+            for(let i=0; i<9000; i++) stars[i] = (Math.random() - 0.5) * 200;
+            const starGeom = new THREE.BufferGeometry(); starGeom.setAttribute('position', new THREE.BufferAttribute(stars, 3));
+            scene.add(new THREE.Points(starGeom, new THREE.PointsMaterial({color:0xaaaaaa, size:0.1})));
+
+            const gridGeom = new THREE.PlaneGeometry(80, 80, 120, 120);
+            const gridColors = new Float32Array(gridGeom.attributes.position.count * 3);
+            for(let i=0; i<gridColors.length; i+=3) { gridColors[i]=0.0; gridColors[i+1]=0.53; gridColors[i+2]=1.0; } 
+            gridGeom.setAttribute('color', new THREE.BufferAttribute(gridColors, 3));
+            const gridMat = new THREE.MeshBasicMaterial({ vertexColors: true, wireframe: true, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending });
+            spacetimeGrid = new THREE.Mesh(gridGeom, gridMat);
+            spacetimeGrid.rotation.x = -Math.PI / 2; scene.add(spacetimeGrid);
+
+            // WORMHOLE MESH (Flamm Paraboloid Funnel 3D)
+            const whGeom = new THREE.CylinderGeometry(1, 1, 60, 64, 64, true);
+            const whPos = whGeom.attributes.position;
+            const whCol = new Float32Array(whPos.count * 3);
+            for (let i = 0; i < whPos.count; i++) {
+                let y = whPos.getY(i);
+                // Radius function creates the iconic hourglass throat
+                let r = 2.0 + Math.pow(Math.abs(y), 1.6) * 0.12;
+                let oX = whPos.getX(i); let oZ = whPos.getZ(i);
+                let angle = Math.atan2(oZ, oX);
+                whPos.setXYZ(i, Math.cos(angle)*r, y, Math.sin(angle)*r);
+                
+                // Color gradient from cyan (top universe) to throat to purple (bottom universe)
+                let intensity = Math.max(0.1, 1.0 - Math.abs(y)/30.0);
+                if (y > 0) { whCol[i*3]=0; whCol[i*3+1]=intensity; whCol[i*3+2]=intensity; } 
+                else { whCol[i*3]=intensity; whCol[i*3+1]=0; whCol[i*3+2]=intensity; }
+            }
+            whGeom.setAttribute('color', new THREE.BufferAttribute(whCol, 3));
+            whGeom.computeVertexNormals();
+            const whMat = new THREE.MeshBasicMaterial({ vertexColors: true, wireframe: true, transparent: true, opacity: 0.5, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+            wormholeMesh = new THREE.Mesh(whGeom, whMat);
+            wormholeMesh.visible = false;
+            scene.add(wormholeMesh);
+
+            // POST-PROCESSING: LENSING VE EVENT HORIZON SHADOW
+            renderTarget = new THREE.WebGLRenderTarget(window.innerWidth, window.innerHeight);
+            orthoCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+            lensShaderMat = new THREE.ShaderMaterial({
+                uniforms: { tDiffuse: { value: null }, bhPos: { value: new THREE.Vector2(0.5, 0.5) }, aspect: { value: window.innerWidth / window.innerHeight }, lensingStrength: { value: 0.15 }, enableLensing: { value: true } },
+                vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position, 1.0); }`,
+                fragmentShader: `
+                    uniform sampler2D tDiffuse; uniform vec2 bhPos; uniform float aspect; uniform float lensingStrength; uniform bool enableLensing; varying vec2 vUv;
+                    void main() {
+                        if (!enableLensing) { gl_FragColor = texture2D(tDiffuse, vUv); return; }
+                        vec2 uv = vUv; vec2 dir = uv - bhPos; dir.x *= aspect; float dist = length(dir);
+                        float shadowRadius = lensingStrength * 1.5; 
+                        if (dist < shadowRadius) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+                        vec2 offset = (dir / dist) * (lensingStrength / dist); offset.x /= aspect;
+                        gl_FragColor = texture2D(tDiffuse, uv - offset);
+                    }
+                `
+            });
+            postScene = new THREE.Scene(); postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), lensShaderMat));
+
+            updateDiskColors(); calculateThermodynamics();
+            document.getElementById('loading').style.opacity = '0';
+            animate();
+        }
+
+        function update3DMeshes() {
+            if (physics.isWormholeMode) {
+                eventHorizonMesh.visible = false; ergosphereMesh.visible = false; accretionDisk.visible = false; 
+                spacetimeGrid.visible = false; if(jetSystem) jetSystem.visible = false;
+                wormholeMesh.visible = true;
+                lensShaderMat.uniforms.enableLensing.value = false; // Disable lensing in WH to see geometry
+                return;
+            }
+
+            wormholeMesh.visible = false;
+            eventHorizonMesh.visible = true; spacetimeGrid.visible = physics.spacetimeActive;
+            
+            let r_h = physics.r_plus, ergo_eq = physics.M + Math.sqrt(Math.max(0, physics.M*physics.M - physics.Q*physics.Q));
+            eventHorizonMesh.scale.set(r_h, r_h, r_h); ergosphereMesh.scale.set(ergo_eq, r_h, ergo_eq); accretionDisk.scale.set(physics.M, 1, physics.M);
+            
+            if(physics.metricType === 'schwarzschild') {
+                ergosphereMesh.visible = false; jetSystem.visible = false; physics.dopplerActive = false;
+            } else {
+                ergosphereMesh.visible = true; 
+                if(jetSystem) { jetSystem.visible = physics.jetsActive && physics.a > 0.05; jetSystem.scale.set(physics.M, physics.a * 1.5, physics.M); jetSystem.material.color.setHSL(0.5 + physics.a * 0.1, 1.0, 0.5); }
+                physics.dopplerActive = document.getElementById('toggle-doppler').checked;
+            }
+            if(diskUniforms) { diskUniforms.spin.value = physics.a; diskUniforms.dopplerActive.value = physics.dopplerActive; }
+            eventHorizonMesh.material.color.setRGB(Math.min(1.0, physics.temp * 100) * 0.1, 0, 0); 
+            if(ergosphereMesh) ergosphereMesh.material.color.set(document.getElementById('color-ergo').value);
+        }
+
+        function updateSpacetimeAndWaves(deltaTime) {
+            if(physics.isWormholeMode) return;
+            if (!spacetimeGrid || !physics.spacetimeActive) { if(spacetimeGrid) spacetimeGrid.visible = false; return; }
+            spacetimeGrid.visible = true; physics.simTime += deltaTime;
+            for(let i=physics.wavePulses.length-1; i>=0; i--) {
+                physics.wavePulses[i].time += deltaTime; physics.wavePulses[i].amplitude *= 0.98;
+                if(physics.wavePulses[i].amplitude < 0.1) physics.wavePulses.splice(i, 1);
+            }
+            const posAttr = spacetimeGrid.geometry.attributes.position, colAttr = spacetimeGrid.geometry.attributes.color;
+            if (!spacetimeGrid.userData.origX) {
+                spacetimeGrid.userData.origX = new Float32Array(posAttr.count); spacetimeGrid.userData.origY = new Float32Array(posAttr.count);
+                for(let i=0; i<posAttr.count; i++) { spacetimeGrid.userData.origX[i] = posAttr.getX(i); spacetimeGrid.userData.origY[i] = posAttr.getY(i); }
+            }
+            let r_h = physics.r_plus, a = physics.a;
+            for (let i = 0; i < posAttr.count; i++) {
+                let oX = spacetimeGrid.userData.origX[i], oY = spacetimeGrid.userData.origY[i], d = Math.sqrt(oX*oX + oY*oY); 
+                let z = 0, cX = oX, cY = oY;
+                if (d < r_h * 0.95) z = -30; 
+                else {
+                    z = Math.max(- (physics.M * 8) / Math.max((d - r_h * 0.8), 0.5), -30); 
+                    if (a > 0 && physics.metricType !== 'schwarzschild') {
+                        let tA = (a * physics.M * 6) / (d * d + 0.1), cosT = Math.cos(tA), sinT = Math.sin(tA);
+                        cX = oX * cosT - oY * sinT; cY = oX * sinT + oY * cosT;
+                    }
+                    if (physics.gravWavesActive) {
+                        for(let p of physics.wavePulses) {
+                            let wR = p.time * 15.0, diff = Math.abs(d - wR);
+                            if (diff < 8.0) z += p.amplitude * Math.cos((d - wR) * 1.5) / (1.0 + d * 0.2) * Math.max(0, 1.0 - (diff / 8.0));
+                        }
+                    }
+                }
+                posAttr.setXYZ(i, cX, cY, z);
+                if (physics.heatmapActive && d >= r_h * 0.95) {
+                    let intensity = 1.0 - Math.max(0, 1.0 - (r_h / d)); colAttr.setXYZ(i, intensity, 0.2, 1.0 - intensity);
+                } else { colAttr.setXYZ(i, 0.0, 0.53, 1.0); }
+            }
+            posAttr.needsUpdate = true; colAttr.needsUpdate = true;
+        }
+
+        function triggerGRB() {
+            let flash = document.createElement('div');
+            flash.style.position = 'absolute'; flash.style.top = '0'; flash.style.left = '0'; flash.style.width = '100%'; flash.style.height = '100%';
+            flash.style.backgroundColor = '#ffffff'; flash.style.zIndex = '9998'; flash.style.pointerEvents = 'none'; flash.style.transition = 'opacity 3.5s ease-out';
+            flash.style.opacity = '1.0'; document.body.appendChild(flash);
+            const centralLight = new THREE.PointLight(0xffffff, 5, 100); scene.add(centralLight);
+            const grbGeom = new THREE.CylinderGeometry(physics.M * 0.5, 0.1, 200, 32, 1, true);
+            const grbMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1.0, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+            const grbTop = new THREE.Mesh(grbGeom, grbMat); grbTop.position.y = 100;
+            const grbBottom = new THREE.Mesh(grbGeom, grbMat); grbBottom.position.y = -100; grbBottom.rotation.x = Math.PI;
+            const grbGroup = new THREE.Group(); grbGroup.add(grbTop); grbGroup.add(grbBottom); scene.add(grbGroup);
+            setTimeout(() => { flash.style.opacity = '0'; setTimeout(() => { if(flash.parentNode) document.body.removeChild(flash); }, 3500); }, 50);
+            let fadeOut = setInterval(() => {
+                grbMat.opacity -= 0.01; centralLight.intensity -= 0.05; grbGroup.scale.x += 0.005; grbGroup.scale.z += 0.005;
+                if(grbMat.opacity <= 0) { clearInterval(fadeOut); scene.remove(grbGroup); scene.remove(centralLight); grbGeom.dispose(); grbMat.dispose(); }
+            }, 30);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate); controls.update();
+            let dt = physics.timeMultiplier;
+
+            if (physics.isWormholeMode) {
+                if(wormholeMesh) wormholeMesh.rotation.y += 0.005 * dt;
+                
+                for (let i = celestialObjects.length - 1; i >= 0; i--) {
+                    let obj = celestialObjects[i], pos = obj.position, ud = obj.userData;
+                    
+                    ud.velocity.y -= 0.015 * dt; // Gravity down the throat
+                    ud.velocity.multiplyScalar(1.0 - 0.005 * dt); // Friction
+                    pos.add(ud.velocity.clone().multiplyScalar(dt)); // Move
+                    
+                    // Constrain exactly to Wormhole Funnel Surface
+                    let targetR = 2.0 + Math.pow(Math.abs(pos.y), 1.6) * 0.12;
+                    let currentR = Math.sqrt(pos.x*pos.x + pos.z*pos.z);
+                    let scale = targetR / Math.max(0.001, currentR);
+                    pos.x *= scale; pos.z *= scale;
+                    
+                    // Face movement direction
+                    let nextPos = pos.clone().add(ud.velocity);
+                    let nextTargetR = 2.0 + Math.pow(Math.abs(nextPos.y), 1.6) * 0.12;
+                    let nextScale = nextTargetR / Math.max(0.001, Math.sqrt(nextPos.x*nextPos.x + nextPos.z*nextPos.z));
+                    nextPos.x *= nextScale; nextPos.z *= nextScale;
+                    obj.lookAt(nextPos);
+                    
+                    // Speed stretching (Spaghettification)
+                    obj.scale.set(0.6, 0.6, 1.0 + ud.velocity.length() * 3.0);
+                    
+                    if (Math.abs(pos.y) < 5) obj.material.emissiveIntensity = 2.0;
+                    else obj.material.emissiveIntensity = 0.5;
+
+                    if (pos.y < -29) {
+                        scene.remove(obj); celestialObjects.splice(i, 1);
+                        obj.geometry.dispose(); obj.material.dispose();
+                        logMessage("Yolcu diğer paralel evrene ulaştı!");
+                    }
+                }
+                renderer.setRenderTarget(null); renderer.render(scene, camera);
+                return;
+            }
+
+            // BLACK HOLE PHYSICS LOOP
+            updateSpacetimeAndWaves(0.016 * dt);
+            if(diskUniforms) diskUniforms.camPos.value.copy(camera.position);
+
+            let spinSpeed = physics.a * 0.05;
+            if(physics.metricType !== 'schwarzschild') {
+                ergosphereMesh.rotation.y += spinSpeed * 0.5 * dt; accretionDisk.rotation.y += (spinSpeed + 0.002) * dt; 
+            } else { accretionDisk.rotation.y += 0.002 * dt; }
+
+            if(jetSystem && jetSystem.visible) {
+                const pos = jetSystem.geometry.attributes.position.array, vel = jetSystem.geometry.attributes.velocity.array;
+                for(let i=0; i<vel.length; i++) {
+                    pos[i*3+1] += (pos[i*3+1] > 0 ? vel[i] * physics.a : -vel[i] * physics.a) * dt;
+                    if(Math.abs(pos[i*3+1]) > 15) { pos[i*3+1] = (Math.random()-0.5)*2; pos[i*3] = (Math.random()-0.5)*0.5*physics.M; pos[i*3+2] = (Math.random()-0.5)*0.5*physics.M; }
+                }
+                jetSystem.geometry.attributes.position.needsUpdate = true;
+            }
+
+            if (physics.hawkingActive && physics.M > 0.5) { physics.M -= Math.pow(physics.temp, 4) * 0.1 * dt; document.getElementById('slider-m').value = physics.M; calculateThermodynamics(); }
+
+            let maxDilationSeen = 1.0;
+            for (let i = celestialObjects.length - 1; i >= 0; i--) {
+                let obj = celestialObjects[i], pos = obj.position, r = pos.length(), ud = obj.userData;
+                let gravMag = (physics.M * 0.08) / (r * r);
+                if (ud.isWhiteHole) ud.velocity.add(pos.clone().normalize().multiplyScalar(gravMag * 2.5 * dt));
+                if (r <= physics.r_plus + 0.05 && dt > 0) {
+                    scene.remove(obj); celestialObjects.splice(i, 1); physics.M += ud.mass; document.getElementById('slider-m').value = physics.M; calculateThermodynamics();
+                    triggerGravitationalWave(ud.mass); highlightLaw(2);
+                    if (ud.isSecondaryBH) { logMessage("GAMA IŞINI PATLAMASI (GRB)!"); triggerGRB(); }
+                    else logMessage(ud.isWhiteHole ? "Kozmik İptal!" : "Gökcismi yutuldu!");
+                    obj.geometry.dispose(); obj.material.dispose(); continue;
+                }
+                let force = pos.clone().normalize().multiplyScalar(-gravMag * dt); 
+                if (physics.a > 0 && physics.metricType !== 'schwarzschild') ud.velocity.add(new THREE.Vector3(-pos.z, 0, pos.x).normalize().multiplyScalar(Math.min((physics.a * physics.M / (r * r * r)) * 0.05, 0.005) * dt));
+                ud.velocity.add(force).multiplyScalar(1.0 - 0.005 * dt);
+                let timeFactor = 1.0;
+                if (physics.timeDilationActive) {
+                    let dilation = Math.sqrt(Math.max(0.0001, 1.0 - (physics.r_plus / r))); timeFactor = Math.max(0.015, dilation); 
+                    maxDilationSeen = Math.max(maxDilationSeen, 1.0 / Math.max(0.01, dilation));
+                    if (dilation < 0.6 && dt > 0) { obj.material.color.lerp(new THREE.Color(0xff0000), 0.05 * (1.0 - dilation) * dt); obj.material.emissiveIntensity = Math.max(0.1, dilation); }
+                }
+                pos.add(ud.velocity.clone().multiplyScalar(timeFactor * dt));
+                obj.lookAt(0, 0, 0); 
+                let tidalStrength = (physics.M / Math.pow(Math.max(r, 0.1), 3)) * 80; 
+                obj.scale.set(1.0 / Math.sqrt(1.0 + tidalStrength), 1.0 / Math.sqrt(1.0 + tidalStrength), 1.0 + tidalStrength);
+                if (tidalStrength > 0.1 && !ud.isWhiteHole) { let strain = Math.min(tidalStrength * 0.4, 1.0); obj.material.emissive.setRGB(strain, strain * 0.5, 0); obj.material.emissiveIntensity = 1.0; }
+            }
+
+            const sd = document.getElementById('stat-dilation');
+            if(sd) sd.innerText = celestialObjects.length > 0 && physics.timeDilationActive ? (maxDilationSeen > 50 ? "∞" : maxDilationSeen.toFixed(1)) + "x" : "1.0x";
+
+            if (physics.lensingActive) {
+                const bhP = new THREE.Vector3(0, 0, 0).project(camera);
+                lensShaderMat.uniforms.bhPos.value.set((bhP.x + 1) / 2, (bhP.y + 1) / 2);
+                lensShaderMat.uniforms.lensingStrength.value = (physics.M * 0.15) / Math.max(1.0, camera.position.length());
+                lensShaderMat.uniforms.enableLensing.value = true;
+                renderer.setRenderTarget(renderTarget); renderer.render(scene, camera);
+                renderer.setRenderTarget(null); lensShaderMat.uniforms.tDiffuse.value = renderTarget.texture; renderer.render(postScene, orthoCamera);
+            } else { renderer.setRenderTarget(null); renderer.render(scene, camera); }
+        }
+
+        // ==========================================
+        // 3. UI VE ETKİLEŞİM
+        // ==========================================
+        function updateDiskColors() {
+            if(!accretionDisk) return;
+            const colors = accretionDisk.geometry.attributes.customColor.array, pos = accretionDisk.geometry.attributes.position.array;
+            const hot = new THREE.Color(document.getElementById('color-disk-hot').value), cold = new THREE.Color(document.getElementById('color-disk-cold').value);
+            for(let i=0; i < pos.length; i+=3) {
+                let mix = hot.clone().lerp(cold, Math.max(0, Math.min(1, (Math.sqrt(pos[i]*pos[i] + pos[i+2]*pos[i+2]) - 2.5) / 8.0)));
+                colors[i] = mix.r; colors[i+1] = mix.g; colors[i+2] = mix.b;
+            }
+            accretionDisk.geometry.attributes.customColor.needsUpdate = true;
+        }
+
+        function updateUI() {
+            const el = id => document.getElementById(id);
+            if(!el('val-m')) return;
+            el('val-m').innerText = physics.M.toFixed(3); el('val-a').innerText = physics.a.toFixed(3); el('val-q').innerText = physics.Q.toFixed(3);
+            el('stat-area').innerText = physics.area.toFixed(2); el('stat-temp').innerText = physics.temp.toFixed(5);
+            el('stat-entropy').innerText = physics.entropy.toFixed(2); el('stat-rplus').innerText = physics.r_plus.toFixed(3);
+            el('stat-temp').style.color = physics.temp < 0.001 ? '#00ffff' : '#ff3366';
+        }
+
+        function spawnCelestialBody(pos, vel, mass, radius, colorHex, isWhiteHole = false) {
+            const mat = new THREE.MeshPhongMaterial({ color: colorHex, emissive: new THREE.Color(colorHex).multiplyScalar(isWhiteHole ? 1.0 : 0.2) });
+            const obj = new THREE.Mesh(new THREE.SphereGeometry(radius, 32, 32), mat);
+            obj.position.copy(pos); obj.userData = { velocity: vel, mass: mass, isWhiteHole: isWhiteHole };
+            scene.add(obj); celestialObjects.push(obj); return obj;
+        }
+
+        function resetSimulation() {
+            celestialObjects.forEach(obj => { scene.remove(obj); obj.geometry.dispose(); obj.material.dispose(); });
+            celestialObjects = []; physics.M = 1.0; physics.a = 0.0; physics.Q = 0.0;
+            const sm = document.getElementById('slider-m'), sa = document.getElementById('slider-a'), sq = document.getElementById('slider-q');
+            if(sm) sm.value = 1.0; 
+            if(sa && physics.metricType !== 'schwarzschild') sa.value = 0.0; 
+            if(sq && physics.metricType !== 'schwarzschild') sq.value = 0.0;
+            calculateThermodynamics(); logMessage("Simülasyon sıfırlandı.");
+        }
+
+        // ==========================================
+        // UI FUNCTIONS
+        // ==========================================
+        function startSim(type) {
+            document.getElementById('startup-overlay').style.opacity = '0';
+            setTimeout(() => {
+                document.getElementById('startup-overlay').style.display = 'none';
+                document.getElementById('dashboard').style.display = 'block';
+                resetSimulation();
+                
+                if (type === 'wormhole') {
+                    physics.isWormholeMode = true;
+                    document.querySelectorAll('.bh-only').forEach(el => el.style.display = 'none');
+                    document.querySelectorAll('.wh-only').forEach(el => el.style.display = 'block');
+                    document.getElementById('main-title').innerText = "Solucan Deliği Simülatörü";
+                    camera.position.set(0, 15, 60);
+                    controls.target.set(0, 0, 0);
+                    update3DMeshes();
+                } else {
+                    physics.isWormholeMode = false;
+                    document.querySelectorAll('.bh-only').forEach(el => el.style.display = 'block');
+                    document.querySelectorAll('.wh-only').forEach(el => el.style.display = 'none');
+                    document.getElementById('main-title').innerText = "Termodinamik Simülatör";
+                    camera.position.set(0, 8, 15);
+                    controls.target.set(0, 0, 0);
+                    update3DMeshes();
+                }
+            }, 500);
+        }
+
+        function quitToMenu() {
+            document.getElementById('dashboard').style.display = 'none';
+            document.getElementById('startup-overlay').style.display = 'flex';
+            setTimeout(() => {
+                document.getElementById('startup-overlay').style.opacity = '1';
+                resetSimulation();
+            }, 10);
+        }
+
+        // INIT UI EVENTS
+        window.onload = () => {
+            init3D();
+            
+            document.getElementById('metric-select').addEventListener('change', e => {
+                physics.metricType = e.target.value;
+                const as = document.getElementById('slider-a'), qs = document.getElementById('slider-q');
+                if(physics.metricType === 'schwarzschild') { as.disabled = qs.disabled = true; as.value = qs.value = 0; }
+                else { as.disabled = qs.disabled = false; }
+                calculateThermodynamics();
+            });
+
+            document.getElementById('slider-m').addEventListener('input', e => { physics.M = parseFloat(e.target.value); calculateThermodynamics(); triggerGravitationalWave(0.5); });
+            document.getElementById('slider-a').addEventListener('input', e => { physics.a = parseFloat(e.target.value); calculateThermodynamics(); });
+            document.getElementById('slider-q').addEventListener('input', e => { physics.Q = parseFloat(e.target.value); calculateThermodynamics(); });
+
+            document.getElementById('btn-matter').addEventListener('click', () => { physics.M += 0.2; document.getElementById('slider-m').value = physics.M; calculateThermodynamics(); triggerGravitationalWave(0.8); });
+            
+            document.getElementById('btn-throw').addEventListener('click', () => {
+                if (physics.isWormholeMode) {
+                    let a = Math.random() * Math.PI * 2;
+                    let y = 28;
+                    let r = 2.0 + Math.pow(Math.abs(y), 1.6) * 0.12;
+                    let p = new THREE.Vector3(Math.cos(a)*r, y, Math.sin(a)*r);
+                    let tangent = new THREE.Vector3(-p.z, 0, p.x).normalize();
+                    let vel = tangent.multiplyScalar(0.6); // Spiral hız
+                    spawnCelestialBody(p, vel, 0.1, 0.5, 0xffaa00);
+                    logMessage("Yolcu tünele girdi! Solucan Deliğinden düşüş başladı.");
+                    return;
+                }
+
+                let a = Math.random()*6.28, d = 15+Math.random()*5, p = new THREE.Vector3(Math.cos(a)*d, (Math.random()-0.5)*3, Math.sin(a)*d);
+                let vc = Math.sqrt((physics.M*0.08)/d), tb = p.clone().negate().normalize(), tg = new THREE.Vector3(-tb.z, 0, tb.x).normalize();
+                spawnCelestialBody(p, tb.multiplyScalar(vc*0.2).add(tg.multiplyScalar(vc*0.8)), 0.1, 0.4, 0x00ff88);
+            });
+
+            document.getElementById('btn-scenario').addEventListener('click', () => {
+                const sc = document.getElementById('scenario-select').value;
+                if(sc === 'binary') {
+                    spawnCelestialBody(new THREE.Vector3(10,0,0), new THREE.Vector3(0,0,0.1), 0.2, 0.4, 0x3388ff);
+                    spawnCelestialBody(new THREE.Vector3(-10,0,0), new THREE.Vector3(0,0,-0.1), 0.2, 0.4, 0xffaa00);
+                } else if(sc === 'bh_bh') {
+                    let comp = spawnCelestialBody(new THREE.Vector3(12, 0, 0), new THREE.Vector3(0, 0, 0.08), 1.0, 0.8, 0x000000);
+                    comp.userData.isSecondaryBH = true;
+                } else if(sc === 'bh_wh') spawnCelestialBody(new THREE.Vector3(-14, 2, 0), new THREE.Vector3(0.05, -0.01, 0), 0.5, 0.7, 0xffffff, true);
+                else if(sc === 'swarm') { for(let i=0; i<15; i++) spawnCelestialBody(new THREE.Vector3(15+Math.random()*5, Math.random()*5-2.5, Math.random()*10-5), new THREE.Vector3(-0.05, 0, 0), 0.02, 0.2, 0x888888); }
+                else if(sc === 'massive') spawnCelestialBody(new THREE.Vector3(0, 18, 0), new THREE.Vector3(0, -0.15, 0), 2.0, 1.5, 0xff4400);
+            });
+
+            document.getElementById('btn-hawking').onclick = e => { physics.hawkingActive = !physics.hawkingActive; e.target.classList.toggle('active'); };
+            document.getElementById('btn-time-stop').onclick = () => setTimeMode(0, 'btn-time-stop');
+            document.getElementById('btn-time-slow').onclick = () => setTimeMode(0.2, 'btn-time-slow');
+            document.getElementById('btn-time-norm').onclick = () => setTimeMode(1, 'btn-time-norm');
+            document.getElementById('btn-time-fast').onclick = () => setTimeMode(3, 'btn-time-fast');
+            
+            document.getElementById('toggle-heatmap').onchange = e => physics.heatmapActive = e.target.checked;
+            document.getElementById('toggle-waves').onchange = e => physics.gravWavesActive = e.target.checked;
+            document.getElementById('toggle-dilation').onchange = e => physics.timeDilationActive = e.target.checked;
+            document.getElementById('toggle-jets').onchange = e => { physics.jetsActive = e.target.checked; update3DMeshes(); };
+            document.getElementById('toggle-doppler').onchange = e => { physics.dopplerActive = e.target.checked; update3DMeshes(); };
+            document.getElementById('toggle-spacetime').onchange = e => physics.spacetimeActive = e.target.checked;
+            document.getElementById('toggle-lensing').onchange = e => { physics.lensingActive = e.target.checked; update3DMeshes();};
+            document.getElementById('color-disk-hot').oninput = updateDiskColors;
+            document.getElementById('color-disk-cold').oninput = updateDiskColors;
+            document.getElementById('color-ergo').oninput = e => { if(ergosphereMesh) ergosphereMesh.material.color.set(e.target.value); };
+            
+            document.getElementById('cam-edge').onclick = () => { 
+                if (physics.isWormholeMode) camera.position.set(0, 0, 40); 
+                else camera.position.set(0, 1, 16); 
+                controls.target.set(0,0,0); 
+            };
+            document.getElementById('cam-top').onclick = () => { 
+                if (physics.isWormholeMode) camera.position.set(0, 40, 10);
+                else camera.position.set(0, 20, 1); 
+                controls.target.set(0,0,0); 
+            };
+        };
+
+        function setTimeMode(m, id) {
+            physics.timeMultiplier = m;
+            ['btn-time-stop', 'btn-time-slow', 'btn-time-norm', 'btn-time-fast'].forEach(b => {
+                const el = document.getElementById(b);
+                el.style.background = 'rgba(255,255,255,0.1)'; el.style.borderColor = '#555';
+            });
+            document.getElementById(id).style.background = 'rgba(0,255,255,0.2)';
+            document.getElementById(id).style.borderColor = 'var(--accent)';
+        }
+
+        function highlightLaw(n) { document.querySelectorAll('.law-box').forEach(el => el.classList.remove('active-law')); let b = document.getElementById('law-'+n); if(b){ b.classList.add('active-law'); setTimeout(()=>b.classList.remove('active-law'),2000); } }
+        function logMessage(m) { const c = document.getElementById('log-container'), el = document.createElement('div'); el.className = 'log-msg'; el.innerHTML = `<span style="color:var(--accent)">> ${m}</span>`; c.appendChild(el); setTimeout(() => { if(el.parentNode) c.removeChild(el); }, 5000); }
+        window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); if(renderTarget) renderTarget.setSize(window.innerWidth, window.innerHeight); if(lensShaderMat) lensShaderMat.uniforms.aspect.value = window.innerWidth / window.innerHeight; });
+    </script>
+</body>
+</html>
